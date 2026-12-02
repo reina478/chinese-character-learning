@@ -1,30 +1,4 @@
-# 字習 · Zì Xí — Streamlit prototype
+# Zì Xí v3
+Upload app.py, requirements.txt and sample_characters.csv to the root of your existing GitHub main branch. Streamlit entry point remains app.py. Locally: python3 -m venv .venv; source .venv/bin/activate; pip install -r requirements.txt; python -m streamlit run app.py.
 
-## Run locally
-
-1. Install Python 3.10 or later.
-2. Open a terminal in this folder.
-3. Run:
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-python -m streamlit run app.py
-```
-
-On Windows activate with `.venv\Scripts\activate` instead.
-
-4. Open `http://localhost:8501` if it does not open automatically.
-
-## Features
-- Learning mode: self-report Know / Don't know, then optionally reveal answers.
-- Test mode: answers remain hidden until the session ends.
-- Progress counts, session summary, CSV export, and review of missed characters.
-- Import CSV or XLSX using the sidebar.
-
-## Dataset columns
-`Character`, `Zhuyin`, `Pinyin`, `Meaning`, `Phrase`, `Sentence Example`.
-
-## Limitations
-This MVP stores responses in Streamlit session state. Refreshing or closing the session may reset progress; export results before leaving. For multi-user persistence, add SQLite or PostgreSQL in a future phase.
+Learning and Test preserve binary recognition. Quiz offers meaning, Pinyin and Zhuyin. Library searches the dataset. Progress tracks session-local responses, timings, and reveals. Review scheduling uses a simple doubling interval; it is not validated and resets with the browser session. Audio uses device speech synthesis and may be unavailable. Optional dataset columns: Radical, Stroke Count, Simplified, Japanese, Translation. No authentication, durable database or research collection. Response timing includes time spent away from the page. Export CSV before closing. Do not use real participant data without appropriate approval.
