@@ -1,4 +1,4 @@
-# Zì Xí v4
+# Zì Xí 
 Upload the contents (not the ZIP) to the existing GitHub repository root, including the core folder. Keep app.py as the Streamlit entry point. Preserve your own sample_characters.csv if customized.
 
 Local: python -m pip install -r requirements.txt; python -m streamlit run app.py
