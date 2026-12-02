@@ -1,4 +1,10 @@
-# Zì Xí v3
-Upload app.py, requirements.txt and sample_characters.csv to the root of your existing GitHub main branch. Streamlit entry point remains app.py. Locally: python3 -m venv .venv; source .venv/bin/activate; pip install -r requirements.txt; python -m streamlit run app.py.
+# Zì Xí v4
+Upload the contents (not the ZIP) to the existing GitHub repository root, including the core folder. Keep app.py as the Streamlit entry point. Preserve your own sample_characters.csv if customized.
 
-Learning and Test preserve binary recognition. Quiz offers meaning, Pinyin and Zhuyin. Library searches the dataset. Progress tracks session-local responses, timings, and reveals. Review scheduling uses a simple doubling interval; it is not validated and resets with the browser session. Audio uses device speech synthesis and may be unavailable. Optional dataset columns: Radical, Stroke Count, Simplified, Japanese, Translation. No authentication, durable database or research collection. Response timing includes time spent away from the page. Export CSV before closing. Do not use real participant data without appropriate approval.
+Local: python -m pip install -r requirements.txt; python -m streamlit run app.py
+
+Development API (separate, optional): python -m pip install -r requirements-api.txt; python -m uvicorn api:app --reload. Open http://127.0.0.1:8000/docs. This API exposes sample answer keys and is NOT suitable for public tests or production. No authentication or database integration yet. schema.sql is a proposed PostgreSQL schema, not a migration applied to a live database. Streamlit still uses temporary session state. React Native is a future step.
+
+Tests: python -m pip install pytest; python -m pytest -q
+
+Version 4 increases top padding on desktop and mobile and extracts reusable character, quiz, review and session functions. Existing modes and dataset import remain. Browser testing is still required.

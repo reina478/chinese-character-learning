@@ -6,33 +6,24 @@ import streamlit as st
 
 st.set_page_config(page_title='字習 · Zì Xí', page_icon='字', layout='wide')
 ROOT=Path(__file__).parent
-COLS=['Character','Zhuyin','Pinyin','Meaning','Phrase','Sentence Example']
-ALIASES=dict(zip(['漢字','注音','拼音','意思','詞語','例句'],COLS)) | {'字':'Character','sentence':'Sentence Example'}
+from core.characters import COLS, normalize, identity
+from core.review import update_review
+from core.quiz import choices
+from core.learning import new_session
 S=st.session_state
-
-def normalize(df):
-    df=df.copy(); df.columns=[str(c).strip() for c in df.columns]
-    df=df.rename(columns={c:ALIASES.get(c,ALIASES.get(c.lower(),next((x for x in COLS if x.lower()==c.lower()),c))) for c in df.columns})
-    if any(c not in df for c in COLS): raise ValueError('Required columns: '+', '.join(COLS))
-    df=df.fillna('').astype(str); df['Character']=df.Character.str.strip(); df=df[df.Character!=''].reset_index(drop=True)
-    if df.empty: raise ValueError('No characters found.')
-    return df
 
 def sample(): return normalize(pd.read_csv(ROOT/'sample_characters.csv',encoding='utf-8-sig'))
 def esc(x): return html.escape(str(x))
 def now(): return datetime.now(timezone.utc)
-def identity(row): return hashlib.sha256('\x1f'.join(str(row[c]) for c in COLS).encode()).hexdigest()[:20]
 if 'data' not in S:
     S.data=sample(); S.history=[]; S.mastery={}; S.page='Home'; S.active=None; S.upload_key=None; S.participant=uuid.uuid4().hex[:12]
 
 def nav(page): S.page=page
 
 def start(mode, size=None, shuffle=True, ids=None, quiz='Meaning'):
-    q=list(range(len(S.data))) if ids is None else list(ids)
-    if shuffle: random.shuffle(q)
-    if size is not None: q=q[:size]
-    if not q: return
-    S.active={'id':uuid.uuid4().hex,'mode':mode,'quiz':quiz,'queue':q,'pos':0,'rows':[],'shown':False,'done':False,'clock':time.monotonic(),'options':None}
+    session=new_session(len(S.data),mode,size,shuffle,ids,quiz)
+    if not session['queue']: return
+    S.active=session; S.active['clock']=time.monotonic()
     nav('Practice')
 
 def answer(value, correct=None):
@@ -40,9 +31,7 @@ def answer(value, correct=None):
     item={**r.to_dict(),'Character ID':key,'Participant ID':S.participant,'Session ID':a['id'],'Mode':a['mode'],'Response':value,'Correct':correct,'Response seconds':round(time.monotonic()-a['clock'],2),'Timestamp UTC':now().isoformat(),'Answer revealed':False}
     a['rows'].append(item); S.history.append(item)
     if a['mode']!='Quiz':
-        old=S.mastery.get(key,{}); streak=old.get('streak',0)+1 if value=='Know' else 0
-        days=min(30,2**(streak-1)) if streak else 0
-        S.mastery[key]={'streak':streak,'due':(now()+timedelta(days=days)).isoformat(),'response':value}
+        S.mastery[key]=update_review(S.mastery.get(key,{}),value=='Know')
 
 def advance():
     a=S.active
@@ -54,7 +43,7 @@ def download(rows,label='Export responses CSV'):
 
 st.markdown('''<style>
 @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600&display=swap');
-.block-container{max-width:1050px;padding-top:2rem} .brand{font-size:2rem;font-weight:750;letter-spacing:-.04em;color:#26836b}.sub{font-size:.85rem;opacity:.7;letter-spacing:.06em}.hero{border:1px solid #91b5a6;border-radius:22px;padding:25px;margin:15px 0;background:rgba(60,140,110,.06)}.glyph{font-family:'Noto Serif TC','Songti TC',serif;text-align:center;line-height:1.4}.prompt{text-align:center;opacity:.8}.stButton button{border-radius:12px;min-height:2.8rem} [data-testid=stMetric]{border:1px solid #91b5a655;border-radius:14px;padding:14px} @media(max-width:600px){.block-container{padding:1rem}.hero{padding:12px}}
+.block-container{max-width:1050px;padding-top:5.5rem !important} .brand{font-size:2rem;font-weight:750;letter-spacing:-.04em;color:#26836b}.sub{font-size:.85rem;opacity:.7;letter-spacing:.06em}.hero{border:1px solid #91b5a6;border-radius:22px;padding:25px;margin:15px 0;background:rgba(60,140,110,.06)}.glyph{font-family:'Noto Serif TC','Songti TC',serif;text-align:center;line-height:1.4}.prompt{text-align:center;opacity:.8}.stButton button{border-radius:12px;min-height:2.8rem} [data-testid=stMetric]{border:1px solid #91b5a655;border-radius:14px;padding:14px} @media(max-width:600px){.block-container{padding:5rem 1rem 2rem !important}.hero{padding:12px}}
 </style><div class="brand">字習 · Zì Xí</div><div class="sub">CHINESE CHARACTER LEARNING STUDIO</div>''',unsafe_allow_html=True)
 with st.sidebar:
     st.header('Study settings')
@@ -126,7 +115,7 @@ elif S.page=='Practice':
             if a['mode']=='Quiz':
                 field=a['quiz']; correct=r[field]
                 if a['options'] is None:
-                    others=list(set(S.data[field])-{'',correct}); a['options']=[correct]+random.sample(others,min(3,len(others))); random.shuffle(a['options'])
+                    a['options']=choices(correct,S.data[field])
                 if len(a['options'])<2 or not correct:
                     st.warning('Not enough distinct answers for this character.'); st.button('Record as skipped',on_click=answer,args=('Skipped',False))
                 else:
@@ -163,4 +152,4 @@ elif S.page=='Progress':
             rates=rec.assign(Known=rec.Response.eq('Know').astype(int)).groupby('Session ID',sort=False).Known.mean().reset_index(drop=True); rates.index+=1; st.subheader('Recognition by session'); st.line_chart(rates.rename('Recognition rate'))
             st.subheader('Characters needing practice'); st.dataframe(rec[rec.Response!="Know"].groupby('Character').size().rename('Unfamiliar responses').sort_values(ascending=False),use_container_width=True)
         st.subheader('Response history'); st.dataframe(df[['Character','Mode','Response','Response seconds','Answer revealed','Timestamp UTC']],hide_index=True,use_container_width=True); download(S.history,'Export all session history')
-st.caption('Zì Xí · Prototype v3 · Self-reported recognition is distinct from quiz accuracy. No central data collection.')
+st.caption('Zì Xí · Prototype v4 · Self-reported recognition is distinct from quiz accuracy. No central data collection.')
